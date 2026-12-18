@@ -1,0 +1,7 @@
+{
+  "id": "discount_bug",
+  "title": "Pricing tier boundary & discount clamping",
+  "category": "logic-boundary",
+  "difficulty": "easy",
+  "issue": "apply_discount() fails on inclusive tier boundaries (quantity == 5 should get 5%, quantity == 10 should get 15%), allows stacked promo + tier discounts above 100%, and does not reject negative promo_pct."
+}

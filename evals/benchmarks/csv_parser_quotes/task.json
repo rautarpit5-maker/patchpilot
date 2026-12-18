@@ -1,0 +1,7 @@
+{
+  "id": "csv_parser_quotes",
+  "title": "CSV parser quoted commas & blank lines",
+  "category": "parsing",
+  "difficulty": "medium",
+  "issue": "parse_csv_rows() splits naively on commas, breaking quoted fields containing commas and escaped quotes, and fails to skip blank lines or handle whitespace-only input."
+}

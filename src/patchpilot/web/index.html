@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PatchPilot — Sandboxed Multi-Step Coding Agent</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #111827;
+      --panel-2: #161f30;
+      --border: #243044;
+      --text: #e5ecf6;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.14);
+      --green: #22c55e;
+      --green-dim: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-dim: rgba(239, 68, 68, 0.14);
+      --purple: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      height: 58px;
+      padding: 0 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+    }
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .tab-btn.active {
+      color: var(--text);
+      background: var(--accent-dim);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .health-pills { display: flex; gap: 8px; font-size: 12px; }
+    .pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--panel-2);
+      white-space: nowrap;
+    }
+    .pill.ok { color: var(--green); border-color: rgba(34,197,94,0.35); background: var(--green-dim); }
+    .pill.warn { color: var(--amber); border-color: rgba(245,158,11,0.35); background: var(--amber-dim); }
+    .pill.err { color: var(--red); border-color: rgba(239,68,68,0.35); background: var(--red-dim); }
+    .pill.info { color: var(--accent); border-color: rgba(56,189,248,0.35); background: var(--accent-dim); }
+
+    main { flex: 1; display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
+    main.eval-mode { display: block; padding: 24px; max-width: 1200px; width: 100%; margin: 0 auto; }
+
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+    }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .card h3 {
+      margin: 0 0 12px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      margin-top: 10px;
+    }
+    label:first-of-type { margin-top: 0; }
+    select, input, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 60px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .check-row input { width: auto; }
+    .btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 9px 14px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { width: auto; margin-top: 0; padding: 7px 12px; font-size: 12px; }
+    .btn-green { background: var(--green); color: #052e16; }
+    .btn-red { background: var(--red); color: #fff; }
+
+    .run-item {
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      background: var(--bg);
+      transition: border-color 0.15s;
+    }
+    .run-item:hover, .run-item.active { border-color: var(--accent); }
+    .run-item-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+    .run-item-sub { margin-top: 4px; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+
+    .workspace {
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .v { font-size: 20px; font-weight: 700; margin-top: 4px; }
+
+    .approval-banner {
+      background: var(--amber-dim);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .approval-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; min-height: 0; }
+    @media (max-width: 1100px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .span {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .span.err { border-left-color: var(--red); }
+    .span.repair { border-left-color: var(--amber); }
+    .span.verify { border-left-color: var(--green); }
+    .span-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .span-title { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+    .span-meta { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .thought { font-size: 12.5px; color: #cbd5e1; margin: 6px 0; }
+    pre {
+      margin: 6px 0 0;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: #06090f;
+      border: 1px solid #1c2638;
+      color: #cbd5e1;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 220px;
+    }
+    .diff-box { font-family: var(--mono); font-size: 12px; background: #06090f; border: 1px solid #1c2638; border-radius: 8px; padding: 10px; overflow-x: auto; max-height: 520px; overflow-y: auto; }
+    .diff-line { white-space: pre; padding: 1px 6px; border-radius: 3px; }
+    .diff-add { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .diff-del { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .diff-hdr { color: #7dd3fc; font-weight: 600; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+    .empty { color: var(--muted); font-size: 13px; padding: 24px; text-align: center; border: 1px dashed var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <span>PatchPilot</span>
+      <span class="pill info">Sandboxed Coding Agent</span>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabLiveBtn" onclick="switchTab('live')">Live Agent</button>
+      <button class="tab-btn" id="tabEvalBtn" onclick="switchTab('eval')">Eval Suite</button>
+    </div>
+    <div class="health-pills" id="healthPills">
+      <span class="pill">Connecting...</span>
+    </div>
+  </header>
+
+  <main id="liveView">
+    <aside>
+      <div class="card">
+        <h3>Launch Agent Run</h3>
+        <label for="taskSelect">Benchmark Task</label>
+        <select id="taskSelect"></select>
+
+        <div id="customFields" class="hidden">
+          <label for="repoInput">Local Repo Path</label>
+          <input id="repoInput" placeholder="C:/path/to/repo" />
+          <label for="issueInput">Issue Description</label>
+          <textarea id="issueInput" placeholder="Describe the bug to fix..."></textarea>
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="providerSelect">Provider</label>
+            <select id="providerSelect">
+              <option value="mock">mock (free demo)</option>
+              <option value="openai">openai-compatible</option>
+              <option value="anthropic">anthropic</option>
+            </select>
+          </div>
+          <div>
+            <label for="sandboxSelect">Sandbox</label>
+            <select id="sandboxSelect">
+              <option value="local">local</option>
+              <option value="docker">docker</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="maxStepsInput">Max Steps Budget</label>
+        <input id="maxStepsInput" type="number" min="2" max="40" value="12" />
+
+        <div class="check-row">
+          <input type="checkbox" id="hitlCheck" checked />
+          <label for="hitlCheck" style="margin:0">Require human approval before patch</label>
+        </div>
+
+        <button class="btn" id="startBtn" onclick="startRun()">Run Sandboxed Agent</button>
+      </div>
+
+      <div class="card" style="flex:1; min-height:200px">
+        <h3>Recent Runs</h3>
+        <div id="runsList"><div class="muted" style="font-size:12px">No runs yet.</div></div>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <div class="summary-bar" id="summaryBar">
+        <div class="kpi"><div class="k">Status</div><div class="v" id="kStatus">Idle</div></div>
+        <div class="kpi"><div class="k">Steps</div><div class="v" id="kSteps">0 / 0</div></div>
+        <div class="kpi"><div class="k">Tokens</div><div class="v" id="kTokens">0</div></div>
+        <div class="kpi"><div class="k">Latency</div><div class="v" id="kLatency">0 ms</div></div>
+        <div class="kpi"><div class="k">Diff Lines</div><div class="v" id="kDiff">0</div></div>
+      </div>
+
+      <div id="approvalArea" class="hidden"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Live Execution Trace</h3>
+          <div id="traceList"><div class="empty">Select a benchmark task and click <b>Run Sandboxed Agent</b> to watch live tool calls, test reproduction, self-repair, and diff generation.</div></div>
+        </div>
+        <div class="card">
+          <h3>Unified Patch Diff</h3>
+          <div id="diffArea"><div class="empty">Generated patch diff will appear here.</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <main id="evalView" class="eval-mode hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:18px">
+      <div>
+        <h2 style="margin:0">Trace-Level Evaluation Benchmark</h2>
+        <p class="muted" style="margin:4px 0 0; font-size:13px">Runs all benchmark tasks in isolated sandboxes and verifies patches against hidden edge-case tests.</p>
+      </div>
+      <button class="btn btn-sm" id="runEvalBtn" onclick="runEvalSuite()">Run Benchmark Suite</button>
+    </div>
+
+    <div class="summary-bar" id="evalKpis" style="margin-bottom:18px"></div>
+    <div class="card">
+      <h3>Per-Task Results</h3>
+      <div id="evalTableWrap"><div class="empty">No evaluation report yet. Click <b>Run Benchmark Suite</b>.</div></div>
+    </div>
+  </main>
+
+  <script>
+    let activeRunId = null;
+    let activeSource = null;
+    let spansByRun = {};
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function statusClass(st) {
+      if (['succeeded', 'passed'].includes(st)) return 'ok';
+      if (['awaiting_approval', 'running', 'pending'].includes(st)) return 'warn';
+      if (['failed', 'rejected', 'budget_exceeded', 'loop_detected'].includes(st)) return 'err';
+      return '';
+    }
+
+    function switchTab(tab) {
+      const live = tab === 'live';
+      document.getElementById('liveView').classList.toggle('hidden', !live);
+      document.getElementById('evalView').classList.toggle('hidden', live);
+      document.getElementById('tabLiveBtn').classList.toggle('active', live);
+      document.getElementById('tabEvalBtn').classList.toggle('active', !live);
+      if (!live) loadLatestEval();
+    }
+
+    async function loadHealth() {
+      const h = await fetch('/api/health').then(r => r.json());
+      const dockerPill = h.docker_available
+        ? '<span class="pill ok">Docker Ready</span>'
+        : '<span class="pill">Docker N/A (Local Sandbox)</span>';
+      const llmPill = (h.openai_configured || h.anthropic_configured)
+        ? '<span class="pill ok">LLM Key Loaded</span>'
+        : '<span class="pill info">Mock Provider Ready</span>';
+      document.getElementById('healthPills').innerHTML = dockerPill + llmPill;
+    }
+
+    async function loadBenchmarks() {
+      const tasks = await fetch('/api/benchmarks').then(r => r.json());
+      const sel = document.getElementById('taskSelect');
+      sel.innerHTML = tasks.map(t => `<option value="${esc(t.id)}">${esc(t.title)} (${esc(t.category)})</option>`).join('')
+        + '<option value="__custom__">Custom local repo...</option>';
+      sel.onchange = () => {
+        document.getElementById('customFields').classList.toggle('hidden', sel.value !== '__custom__');
+      };
+    }
+
+    async function loadRuns() {
+      const runs = await fetch('/api/runs').then(r => r.json());
+      const list = document.getElementById('runsList');
+      if (!runs.length) {
+        list.innerHTML = '<div class="muted" style="font-size:12px">No runs yet.</div>';
+        return;
+      }
+      list.innerHTML = runs.map(r => `
+        <div class="run-item ${r.run_id === activeRunId ? 'active' : ''}" onclick="openRun('${esc(r.run_id)}')">
+          <div class="run-item-top">
+            <span>${esc(r.task_id || 'custom')}</span>
+            <span class="pill ${statusClass(r.status)}">${esc(r.status)}</span>
+          </div>
+          <div class="run-item-sub">
+            <span>${esc(r.run_id)} · ${r.steps_used}/${r.max_steps} steps</span>
+            <span>${esc(r.sandbox_backend)}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderRunKpis(run) {
+      document.getElementById('kStatus').textContent = run.status;
+      document.getElementById('kSteps').textContent = `${run.steps_used} / ${run.max_steps}`;
+      document.getElementById('kTokens').textContent = (run.tokens_in + run.tokens_out).toLocaleString();
+      document.getElementById('kLatency').textContent = `${run.duration_ms} ms`;
+      document.getElementById('kDiff').textContent = run.patch_lines_changed;
+    }
+
+    function renderDiff(diffText) {
+      const area = document.getElementById('diffArea');
+      if (!diffText || !diffText.trim()) {
+        area.innerHTML = '<div class="empty">No file modifications yet.</div>';
+        return;
+      }
+      const html = diffText.split('\n').map(line => {
+        let cls = 'diff-line';
+        if (line.startsWith('+++') || line.startsWith('---') || line.startsWith('@@')) cls += ' diff-hdr';
+        else if (line.startsWith('+')) cls += ' diff-add';
+        else if (line.startsWith('-')) cls += ' diff-del';
+        return `<div class="${cls}">${esc(line)}</div>`;
+      }).join('');
+      area.innerHTML = `<div class="diff-box">${html}</div>`;
+    }
+
+    function renderSpans(spans) {
+      const wrap = document.getElementById('traceList');
+      if (!spans.length) {
+        wrap.innerHTML = '<div class="empty">Waiting for agent steps...</div>';
+        return;
+      }
+      wrap.innerHTML = spans.map(s => {
+        const cls = !s.ok ? 'err' : (s.phase === 'repair' ? 'repair' : (s.phase === 'verify' ? 'verify' : ''));
+        const badge = s.blocked ? '<span class="pill err">BLOCKED</span>'
+          : (s.ok ? '<span class="pill ok">OK</span>' : '<span class="pill err">FAIL</span>');
+        return `
+          <div class="span ${cls}">
+            <div class="span-head">
+              <div class="span-title">
+                <span class="pill info">#${s.step} ${esc(s.phase)}</span>
+                <span>${esc(s.tool_name)}</span>
+                ${badge}
+              </div>
+              <div class="span-meta">${s.duration_ms}ms · ${s.tokens_in + s.tokens_out} tok</div>
+            </div>
+            <div class="thought">${esc(s.thought)}</div>
+            <pre>${esc(s.result_summary || s.error || '')}</pre>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderApprovals(approvals, run) {
+      const area = document.getElementById('approvalArea');
+      const pending = (approvals || []).filter(a => a.status === 'pending');
+      if (!pending.length) {
+        area.classList.add('hidden');
+        area.innerHTML = '';
+        return;
+      }
+      const a = pending[0];
+      const isBenchmark = Boolean(run && run.task_id);
+      area.classList.remove('hidden');
+      area.innerHTML = `
+        <div class="approval-banner">
+          <div>
+            <div style="font-weight:700; font-size:14px">Human-in-the-Loop Approval Required: ${esc(a.title)}</div>
+            <div style="font-size:12.5px; margin-top:3px">${esc(a.detail)}</div>
+          </div>
+          <div class="approval-actions">
+            <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:12px; color:var(--text)">
+              <input type="checkbox" id="applySourceChk" style="width:auto" ${isBenchmark ? '' : 'checked'} />
+              Apply to source repo
+            </label>
+            <button class="btn btn-sm btn-green" onclick="resolveApproval('${esc(a.id)}', true)">Approve</button>
+            <button class="btn btn-sm btn-red" onclick="resolveApproval('${esc(a.id)}', false)">Reject</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function resolveApproval(approvalId, approved) {
+      const apply = document.getElementById('applySourceChk')?.checked || false;
+      await fetch(`/api/approvals/${approvalId}/resolve`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ approved, apply_to_source: apply })
+      });
+      if (activeRunId) await openRun(activeRunId);
+      await loadRuns();
+    }
+
+    async function openRun(runId) {
+      if (activeSource) { activeSource.close(); activeSource = null; }
+      activeRunId = runId;
+      const detail = await fetch(`/api/runs/${runId}`).then(r => r.json());
+      spansByRun[runId] = detail.spans || [];
+      renderRunKpis(detail.run);
+      renderSpans(spansByRun[runId]);
+      renderDiff(detail.run.patch_diff);
+      renderApprovals(detail.approvals, detail.run);
+      loadRuns();
+
+      if (['pending', 'running'].includes(detail.run.status)) {
+        const seen = new Set(spansByRun[runId].map(s => s.id));
+        activeSource = new EventSource(`/api/runs/${runId}/stream`);
+        activeSource.onmessage = async (ev) => {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'span') {
+            if (!seen.has(msg.data.id)) {
+              seen.add(msg.data.id);
+              spansByRun[runId].push(msg.data);
+              renderSpans(spansByRun[runId]);
+            }
+          } else if (msg.type === 'done') {
+            activeSource.close();
+            activeSource = null;
+            const fresh = await fetch(`/api/runs/${runId}`).then(r => r.json());
+            renderRunKpis(fresh.run);
+            renderDiff(fresh.run.patch_diff);
+            renderApprovals(fresh.approvals, fresh.run);
+            loadRuns();
+          }
+        };
+      }
+    }
+
+    async function startRun() {
+      const btn = document.getElementById('startBtn');
+      const taskVal = document.getElementById('taskSelect').value;
+      const body = {
+        provider: document.getElementById('providerSelect').value,
+        sandbox_backend: document.getElementById('sandboxSelect').value,
+        max_steps: parseInt(document.getElementById('maxStepsInput').value || '12', 10),
+        hitl_enabled: document.getElementById('hitlCheck').checked
+      };
+      if (taskVal === '__custom__') {
+        body.repo_path = document.getElementById('repoInput').value.trim();
+        body.issue = document.getElementById('issueInput').value.trim();
+      } else {
+        body.task_id = taskVal;
+      }
+
+      btn.disabled = true;
+      try {
+        const resp = await fetch('/api/runs', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(body)
+        });
+        const data = await resp.json();
+        if (!resp.ok) { alert(data.detail || 'Failed to launch run.'); return; }
+        await openRun(data.run_id);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderEvalReport(rep) {
+      document.getElementById('evalKpis').innerHTML = `
+        <div class="kpi"><div class="k">Pass Rate (Hidden)</div><div class="v" style="color:var(--green)">${rep.passed_tasks}/${rep.total_tasks} (${rep.pass_rate}%)</div></div>
+        <div class="kpi"><div class="k">Avg Steps</div><div class="v">${rep.avg_steps}</div></div>
+        <div class="kpi"><div class="k">Avg Tool Error %</div><div class="v">${rep.avg_tool_error_rate}%</div></div>
+        <div class="kpi"><div class="k">Avg Latency</div><div class="v">${Math.round(rep.avg_duration_ms)} ms</div></div>
+        <div class="kpi"><div class="k">Total Tokens</div><div class="v">${rep.total_tokens.toLocaleString()}</div></div>
+      `;
+      const rows = rep.results.map(r => `
+        <tr>
+          <td><code>${esc(r.task_id)}</code></td>
+          <td>${esc(r.category)}</td>
+          <td><span class="pill ${r.passed ? 'ok' : 'err'}">${r.passed ? 'PASS' : 'FAIL'}</span></td>
+          <td><code>${esc(r.failure_mode)}</code></td>
+          <td>${r.steps_used}</td>
+          <td>${r.patch_lines_changed}</td>
+          <td>${r.tool_error_rate}%</td>
+          <td>${r.duration_ms} ms</td>
+        </tr>
+      `).join('');
+      document.getElementById('evalTableWrap').innerHTML = `
+        <table>
+          <thead><tr><th>Task</th><th>Category</th><th>Result</th><th>Failure Mode</th><th>Steps</th><th>Diff Lines</th><th>Tool Err %</th><th>Latency</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    async function loadLatestEval() {
+      const resp = await fetch('/api/evals/latest');
+      if (resp.ok) renderEvalReport(await resp.json());
+    }
+
+    async function runEvalSuite() {
+      const btn = document.getElementById('runEvalBtn');
+      btn.disabled = true;
+      btn.textContent = 'Running Evals...';
+      try {
+        const resp = await fetch('/api/evals/run', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ provider: 'mock', sandbox_backend: 'local', max_steps: 12 })
+        });
+        const data = await resp.json();
+        if (!resp.ok) { alert(data.detail || 'Eval failed'); return; }
+        renderEvalReport(data);
+        loadRuns();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Benchmark Suite';
+      }
+    }
+
+    (async () => {
+      await loadHealth();
+      await loadBenchmarks();
+      await loadRuns();
+    })();
+  </script>
+</body>
+</html>

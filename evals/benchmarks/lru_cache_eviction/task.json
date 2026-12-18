@@ -1,0 +1,7 @@
+{
+  "id": "lru_cache_eviction",
+  "title": "LRU cache recency & eviction order",
+  "category": "data-structures",
+  "difficulty": "medium",
+  "issue": "LRUCache does not refresh recency on get() or updating existing keys in put(), evicts the most-recently-used item instead of the least-recently-used item, and crashes when capacity <= 0."
+}

@@ -1,0 +1,12 @@
+services:
+  patchpilot:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    volumes:
+      - patchpilot_data:/app/.patchpilot
+
+volumes:
+  patchpilot_data:

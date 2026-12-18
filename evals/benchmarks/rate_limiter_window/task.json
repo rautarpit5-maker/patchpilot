@@ -1,0 +1,7 @@
+{
+  "id": "rate_limiter_window",
+  "title": "Sliding window rate limiter boundary",
+  "category": "concurrency-state",
+  "difficulty": "medium",
+  "issue": "SlidingWindowRateLimiter allows one extra request past max_requests and fails to evict timestamps that sit exactly at the window expiration boundary (now - ts == window_sec)."
+}

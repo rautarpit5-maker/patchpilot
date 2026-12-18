@@ -1,0 +1,7 @@
+{
+  "id": "config_merge_deep",
+  "title": "Deep config merge mutation & falsy values",
+  "category": "self-repair",
+  "difficulty": "medium",
+  "issue": "deep_merge() mutates the input base dict in place and silently drops falsy override values such as 0, False, '', and []. Only None overrides should be skipped."
+}

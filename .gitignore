@@ -1,0 +1,8 @@
+.patchpilot/
+.env
+.vscode/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+*.egg-info/
