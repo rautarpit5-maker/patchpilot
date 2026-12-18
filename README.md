@@ -105,7 +105,7 @@ Latest measured run (`eval-c157ef86`, `mock` / `patchpilot-mock-v1`, `local` san
 
 ---
 
-## Sample Resume Bullets
+##  Resume Bullets
 
 - *Built **PatchPilot**, a sandboxed multi-step issue-to-patch coding agent (Python, FastAPI, SQLite, SSE) with path-jail isolation, command allowlisting, secret-env scrubbing, step/token budgets, loop detection, and human-in-the-loop patch approval.*
 - *Designed a trace-level evaluation harness over 5 buggy Python repositories with hidden edge-case tests, SQLite/JSONL span tracing, failure-mode taxonomy, and reproducible Markdown/JSON benchmark reporting.*
