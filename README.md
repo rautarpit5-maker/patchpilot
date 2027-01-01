@@ -1,5 +1,7 @@
 # PatchPilot — Sandboxed Multi-Step Issue-to-Patch Coding Agent
 
+![CI](https://github.com/rautarpit5-maker/patchpilot/actions/workflows/ci.yml/badge.svg)
+
 PatchPilot is an end-to-end **autonomous software engineering agent** built around production AI engineering fundamentals: **sandboxed execution, structured tool calling, loop/budget guardrails, SQLite + JSONL trace observability, human-in-the-loop (HITL) patch approval, and trace-level evaluation against hidden tests**.
 
 ---
